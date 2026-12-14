@@ -107,20 +107,19 @@ General LLMs help everyone. This helps **your** account.
 ## 📦 Install
 
 ```bash
-git clone https://github.com/XBuilderLAB/cheat-on-content.git
+git clone https://github.com/jeanettejtrojanowskik39-cmyk/cheat-on-content.git
 cd cheat-on-content
-bash install.sh
+bash install.sh --codex --copy
 ```
 
 > ⚠️ **Upgrading from v0.x?** Run `/cheat-migrate` in your content project after `git pull`. The 1.3 → 1.4 migration is **BREAKING for blind-channel integrity** — it splits `rubric_notes.md` so the blind sub-agent can't leak actuals. Without migrate, blind scoring will keep flagging `non_blind_warning`. See [CHANGELOG](CHANGELOG.md) and [migrations/1.3-to-1.4.md](migrations/1.3-to-1.4.md).
 
-14 sub-skills are symlinked into your agent's skill directory. One install, every content project gets it.
+This fork of [XBuilderLAB/cheat-on-content](https://github.com/XBuilderLAB/cheat-on-content) includes Codex-specific fixes. Run the commands above from a separate source checkout. The Codex copy contains the root skill, 14 nested skills and their shared resources. Re-run the copy command to update after reviewing any local edits.
 
-**Supported agents**: Claude Code (default) · Codex (`bash install.sh --codex`) · Both (`bash install.sh --all`)
-
-> Frozen version: `bash install.sh --copy` / `bash install.sh --codex --copy`
->
-> Uninstall: `bash uninstall.sh` / `bash uninstall.sh --codex` (your content data is not touched)
+- For a link to your checkout, use `bash install.sh --codex`. For Claude Code, use `bash install.sh`. To install both, use `bash install.sh --all`.
+- After restarting Codex, check that `cheat-predict` appears once and resolves to `cheat-on-content/skills/cheat-predict/SKILL.md`.
+- Older installations may also have top-level aliases. Compare them first and [disable duplicates by absolute file path](https://learn.chatgpt.com/docs/build-skills) to keep the nested entries available. The installer preserves existing aliases.
+- Run `bash uninstall.sh --codex` from the source checkout to remove the Codex package. Older aliases and content projects stay in place.
 
 ---
 

@@ -1,8 +1,10 @@
 ---
 name: cheat-status
-description: cheat-on-content 的状态看板。显示当前模式 / rubric 版本 / 校准进度 / 待复盘 / pool 状态 / 是否该升级 SQLite / 是否该 bump rubric。**任何时候都可调，无副作用**。触发词："状态"/"看板"/"status"/"我现在该做什么"/"进度怎么样"。
+description: "只读汇总内容账号的评分版本、待发队列、候选池与待复盘记录。仅用于内容校准项目。"
 allowed-tools: Bash(*), Read, Glob, Grep
 ---
+
+读取当前账号约定的队列、预测与复盘目录。缺少状态的项目注明未知，禁止通过初始化或修改状态来补齐看板。
 
 # /cheat-status — 状态看板
 

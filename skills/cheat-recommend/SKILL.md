@@ -1,9 +1,12 @@
 ---
 name: cheat-recommend
-description: 从 candidates.md 里按当前 rubric 排序推荐 top N 选题，每条带 composite + 一句 rationale + 锚点对比。**candidates 不存在时给引导而非报错**。触发词："推荐选题"/"next topic"/"下一篇做什么"/"recommend topics"/"挑一个选题"。
-argument-hint: [— top: N] [— filter: tier1|all|safe|risky]
+description: "依据账号当前评分规则，从已有候选池排序推荐选题。不抓取新热点。"
 allowed-tools: Read, Glob, Grep
 ---
+
+原版参数提示 `[— top: N] [— filter: tier1|all|safe|risky]`
+
+仅在目标账号的已有候选池中排序，注明规则版本。空池时说明缺口，不自动采集或写入。
 
 # /cheat-recommend — 候选池排序推荐
 

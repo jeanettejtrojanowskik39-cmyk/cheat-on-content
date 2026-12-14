@@ -2,7 +2,8 @@
 #
 # cheat-on-content / uninstall.sh
 #
-# Removes the 14 cheat-on-content skills from Claude Code and/or Codex skill dirs.
+# Removes 14 Claude Code entries or the single Codex package.
+# Older top-level Codex aliases are left untouched.
 #
 # Does NOT touch any content project's data (.cheat-state.json, predictions/,
 # rubric_notes.md, candidates.md, etc.) — those live in your content directories
@@ -35,7 +36,9 @@ SUB_SKILLS=(
 )
 
 CLAUDE_SKILLS=("${SUB_SKILLS[@]}")
-CODEX_SKILLS=(cheat-on-content "${SUB_SKILLS[@]}")
+# Codex discovers the nested skills in the complete package. Top-level copies
+# duplicate their names and break relative links to shared resources.
+CODEX_SKILLS=(cheat-on-content)
 
 TARGET_AGENT="claude"
 for arg in "$@"; do

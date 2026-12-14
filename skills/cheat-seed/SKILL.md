@@ -1,9 +1,12 @@
 ---
 name: cheat-seed
-description: 跟用户对话讨论选题——**默认一次一个**，用户主动给主题或经历，AI 围绕用户的输入深挖、提炼角度、写一份 draft。不是 AI 拿三个开放问题追用户，也不是一次给 5 个候选。触发词："找选题"/"我想做一条 X"/"最近有个想法"/"seed"/"启动种子"。可选 batch 模式：`/cheat-seed --batch 5` 走旧的 brainstorm 5 候选 + 写 5 draft 流程。
-argument-hint: [— batch: N] [— sources: <comma-separated>]
+description: "围绕创作者提供的主题或经历挖掘角度并起草内容。适合从灵感发展成稿件。"
 allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
 ---
+
+原版参数提示 `[— batch: N] [— sources: <comma-separated>]`
+
+目标账号已有风格、事实和选题约束时直接运用；若缺少可选润色技能，继续人工审稿，不要求另装工具。
 
 # /cheat-seed — 选题对话（默认）/ 批量 brainstorm（可选）
 
@@ -362,7 +365,7 @@ avg_chars_per_line=$(( char_count / (line_count > 0 ? line_count : 1) ))
 步骤：
 
 1. 检查 `humanizer` skill 是否可用（`~/.claude/skills/humanizer/` 存在）：
-   - 不可用 → 跳过 4.5b，在 Phase 5 输出里加一行"（humanizer 未装，draft 是原始 AI 版——`git clone https://github.com/blader/humanizer` 到 ~/.claude/skills/ 可启用自动去 AI 味）"
+   - 不可用时直接人工核对语气和事实，并按后续流程交付。
 2. 可用 → 通过 Skill tool 调 `humanizer`，**只传 draft 正文**（`---` 分隔线之后、4.5a 已重排好的段落版），**绝不传 header**：
    - header 的 `⚠️ Draft by Claude — 你必须改写后再拍` 警告是**有意的脚手架标记**，不是要 humanize 的散文
    - **voice calibration**：如果用户有历史脚本（`videos/*/script.md`）或填过 `script_patterns.md`，把最近 1-2 份作为 humanizer 的 voice 参考样本一起传——让它往"**这个用户的声音**"靠，而不是"通用人声"

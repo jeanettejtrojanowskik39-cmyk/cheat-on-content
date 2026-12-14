@@ -2,8 +2,8 @@
 #
 # cheat-on-content / install.sh
 #
-# Symlinks the 14 sub-skills into Claude Code and/or Codex skill directories so
-# agents can find them globally. Re-runnable safely (overwrite after confirmation).
+# Links 14 skills for Claude Code and one complete package for Codex.
+# Existing top-level Codex aliases from older installs are left untouched.
 #
 # After install, in any content project directory: open Claude Code → say "初始化"
 # → /cheat-init runs the onboarding.
@@ -41,7 +41,9 @@ SUB_SKILLS=(
 )
 
 CLAUDE_SKILLS=("${SUB_SKILLS[@]}")
-CODEX_SKILLS=(cheat-on-content "${SUB_SKILLS[@]}")
+# Codex discovers the nested skills in the complete package. Top-level copies
+# duplicate their names and break relative links to shared resources.
+CODEX_SKILLS=(cheat-on-content)
 
 # Resolve the directory containing THIS script (the source root) — needed early for both modes
 SCRIPT_DIR="$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
@@ -216,6 +218,12 @@ if [[ "$TARGET_AGENT" == "claude" || "$TARGET_AGENT" == "all" ]]; then
   detect_conflicts "$HOME/.claude/skills" "${CLAUDE_SKILLS[@]}" || WARNED=1
 fi
 if [[ "$TARGET_AGENT" == "codex" || "$TARGET_AGENT" == "all" ]]; then
+  for legacy in "${SUB_SKILLS[@]}"; do
+    if [[ -e "$HOME/.codex/skills/$legacy" || -L "$HOME/.codex/skills/$legacy" ]]; then
+      echo "Legacy Codex entries detected. Review duplicate paths in the README. Existing aliases will be left intact."
+      break
+    fi
+  done
   detect_conflicts "$HOME/.codex/skills" "${CODEX_SKILLS[@]}" || WARNED=1
 fi
 

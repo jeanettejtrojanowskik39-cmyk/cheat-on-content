@@ -8,6 +8,12 @@ All notable changes to cheat-on-content will be documented here.
 
 ## [Unreleased]
 
+### Codex · 2026-12-14
+
+- 校正主技能和 14 个子技能的 YAML 与触发说明，保留原有参数提示。修正热点资料链接和 Windows 下的脚本定位说明。
+- 区分普通审稿与隔离盲评，明确发布登记、实绩回收、旧预测保护和重复登记的处理方式。
+- Codex 按完整目录安装，避免重复注册子技能和破坏相对链接。安装和卸载保留旧版顶层入口，升级指引见中英文 README。Claude Code 的安装目录结构保持原样。
+
 ### Fixed — cheat-seed draft 写成字幕格式（一句一行）
 
 **问题**：用户反馈 cheat-seed 写的 draft 正文是"一句话一行"的字幕格式，而不是段落版。根因不是文档缺失——"不要字幕格式"的指令在 4 个文件里都有，但**全是散文指令**。生成 draft 那一刻，模型"video script = 提词器短行"的训练先验压过了埋在 Phase 4 散文里的一句话。

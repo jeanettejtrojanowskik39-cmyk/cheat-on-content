@@ -1,9 +1,12 @@
 ---
 name: cheat-init
-description: cheat-on-content 的首次 onboarding 与脚手架创建器。统一流程——所有用户都走相同 5 阶段闭环，唯一区别是"发过视频的人"会在 init 时多一步：抓取已有视频建立历史 context（用于后续 cheat-seed 给更贴合的选题、更准的 baseline）。触发词："初始化"/"init"/"首次使用"/"我是新用户"/"setup cheat-on-content"。**必须在用户第一次会话执行；其他子 skill 在 .cheat-state.json 不存在时自动路由到此。**
-argument-hint: [— form: opinion-video|long-essay|short-text|podcast]
+description: "首次为内容账号建立评分、预测与复盘档案。已有项目先核对状态，避免重新初始化。"
 allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
 ---
+
+原版参数提示 `[— form: opinion-video|long-essay|short-text|podcast]`
+
+先查目标目录的状态和账号结构，已有项目优先续用。创建脚手架不包含安装钩子、联网抓取或更改其他项目。
 
 # /cheat-init — 首次 onboarding
 

@@ -1,9 +1,12 @@
 ---
 name: cheat-retro
-description: T+N 天数据回收 + 复盘 + 把新观察写入 rubric_notes.md。这是校准循环的反馈环节——不复盘的预测等于占星。触发词："复盘 [path]"/"retro this"/"T+3d 数据来了"/"抓数据 [path]"/"把这篇复盘了"。
-argument-hint: <prediction-file> [— window: 3|5|7] [— source: manual|adapter]
+description: "回收已发布作品指定窗口的实绩，与发前预测对照并记录误差和观察。广告投放和普通项目复盘不适用。"
 allowed-tools: Bash(*), Read, Edit, Write, Glob, Grep, Skill
 ---
+
+原版参数提示 `<prediction-file> [— window: 3|5|7] [— source: manual|adapter]`
+
+先确定平台、作品、统计窗口和取数时间，区分缺失与零值。复盘追加时比对原预测段不变。若项目有独立复盘目录，沿用项目约定并关联预测文件。
 
 # /cheat-retro — 数据回收与复盘
 

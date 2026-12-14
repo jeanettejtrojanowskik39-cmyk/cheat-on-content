@@ -107,20 +107,19 @@
 ## 📦 安装
 
 ```bash
-git clone https://github.com/XBuilderLAB/cheat-on-content.git
+git clone https://github.com/jeanettejtrojanowskik39-cmyk/cheat-on-content.git
 cd cheat-on-content
-bash install.sh
+bash install.sh --codex --copy
 ```
 
 > ⚠️ **从 v0.x 升级？** `git pull` 后在你的内容项目里跑 `/cheat-migrate`。**1.3 → 1.4 是 blind channel 完整性 BREAKING 修复**——拆分 `rubric_notes.md` 防止 blind sub-agent 通过白名单读到实绩。不跑迁移的话 blind 打分会持续标 `non_blind_warning`。详见 [CHANGELOG](../CHANGELOG.md) 和 [migrations/1.3-to-1.4.md](../migrations/1.3-to-1.4.md)。
 
-14 个子 skill 软链接到你 agent 的 skill 目录。装一次，所有内容项目都能用。
+本仓库基于 [XBuilderLAB/cheat-on-content](https://github.com/XBuilderLAB/cheat-on-content) 适配 Codex。请在独立的源码目录运行上面的命令。安装后，主技能、14 个子技能和共享资料保存在同一个目录中。更新复制版前先核对本地改动，再从源码目录重新执行安装命令。
 
-**支持的 agent**：Claude Code（默认）· Codex（`bash install.sh --codex`）· 两个都装（`bash install.sh --all`）
-
-> 冻结版本：`bash install.sh --copy` / `bash install.sh --codex --copy`
->
-> 卸载：`bash uninstall.sh` / `bash uninstall.sh --codex`（不动你的内容数据）
+- 需要链接到源码时运行 `bash install.sh --codex`。Claude Code 用 `bash install.sh`，两者同时安装用 `bash install.sh --all`。
+- 重启 Codex 后，检查 `cheat-predict` 只出现一次，路径应指向 `cheat-on-content/skills/cheat-predict/SKILL.md`。
+- 旧版可能在顶层另有同名入口。先比较内容，再按[官方说明](https://learn.chatgpt.com/docs/build-skills)用文件绝对路径停用重复项，保留包内入口。安装程序不会清理旧副本。
+- 在源码目录执行 `bash uninstall.sh --codex` 可卸载整包。旧版顶层入口和内容项目会保留。
 
 ---
 

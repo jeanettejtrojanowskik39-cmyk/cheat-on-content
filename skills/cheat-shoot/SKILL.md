@@ -1,9 +1,12 @@
 ---
 name: cheat-shoot
-description: 登记一条视频已拍摄。**建 video folder + 询问实际拍摄稿是否与 scripts/<id>.md 一致 + buffer +1**。与 cheat-publish 配对：拍了进队列，发了出队列。触发词："拍了"/"拍了 X"/"shot"/"shot it"/"已拍 X"/"录完了"。
-argument-hint: <scripts-path-or-id>
+description: "登记已拍摄视频、核对实拍稿和脚本差异并更新待发队列。无需发布作品。"
 allowed-tools: Bash(*), Read, Write, Edit, Glob
 ---
+
+原版参数提示 `<scripts-path-or-id>`
+
+Windows 下用当前 Python 调用本技能目录相对路径 ../../tools/diff_pct.py，传入脚本和实拍稿路径。重复登记同一视频时不重复增加队列。可用视频理解功能时按时间码核对实拍差异，标出无法辨识的段落。
 
 # /cheat-shoot — 登记拍摄完成 + 建 video folder + (改稿则) 触发 v2 预测
 
@@ -98,7 +101,7 @@ c) 大改了，基本是另一条 → 走 _redo 流程：
 1. 询问用户实际拍摄稿——粘贴文本 / 文件路径 / 转录文件
 2. 若用户提供 → 写入 `videos/<id>/script.md`
 3. 若用户没保留（即兴）→ 标 `script_lost`，写占位文件 + 警告"v2 重判跳过——下次建议留稿（哪怕 voice memo 转录）"，进 Phase 4
-4. 提供了的话：算 diff
+4. 提供了的话：算 diff。Windows 用上文的相对路径；以下示例适用于 Bash 和 Claude Code。
    ```bash
    # 解析 cheat-on-content 源码根（cheat-shoot 是 symlink 装的）
    SKILL_REAL="$(readlink -f ~/.claude/skills/cheat-shoot 2>/dev/null || readlink ~/.claude/skills/cheat-shoot 2>/dev/null)"

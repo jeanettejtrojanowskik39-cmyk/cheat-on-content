@@ -1,13 +1,16 @@
 ---
 name: cheat-publish
-description: 登记一篇内容已发布，把 URL/平台 ID/发布时间写入对应预测文件 header 和 state file。这是一个轻量动作——只更新元数据，**不动预测段任何字符**。触发词："已发布"/"I shipped"/"发布链接是 X"/"刚发完 [url]"/"publish registered"。
-argument-hint: <prediction-file-or-url> [— platform: youtube|bilibili|douyin|...]
+description: "登记已发布作品的链接、平台和时间，更新预测元数据及队列。仅登记已有发布结果，不向平台发稿。"
 allowed-tools: Bash(*), Read, Edit, Glob
 ---
 
+原版参数提示 `<prediction-file-or-url> [— platform: youtube|bilibili|douyin|...]`
+
+这里只登记事实，不操作平台。核对账号与作品 ID，已登记的同一作品不重复扣减待发数量。写入前后核对原预测段逐字不变。
+
 # /cheat-publish — 发布登记
 
-把作品的发布元数据（URL、发布时间、平台）补到预测文件 header 与 state file。**禁止改预测段**——hook 会拦。
+把作品的发布元数据（URL、发布时间、平台）补到预测文件 header 与 state file。**禁止改预测段**。
 
 ## Overview
 
@@ -97,7 +100,7 @@ allowed-tools: Bash(*), Read, Edit, Glob
 
 用 Edit 工具（不是 Write 重写整个文件）。
 
-**hook 行为预期**：因为只动 metadata 段（在 `## 预测` 之前），immutability hook 应放行。如果 hook 误拦 → 报告 bug，**不要绕过 hook**。
+**仅在已配置对应 hook 的宿主中**：因为只动 metadata 段（在 `## 预测` 之前），immutability hook 应放行。如果 hook 误拦 → 报告 bug，**不要绕过 hook**。
 
 ### Phase 3: 更新 state file
 

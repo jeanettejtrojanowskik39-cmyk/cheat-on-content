@@ -1,14 +1,17 @@
 ---
 name: cheat-predict
-description: 给最终稿写一份 immutable 盲预测日志。这是 cheat-on-content 整个校准循环的核心动作——预测段一旦写完不可改，由 hook 强制。**自动检测**：如目标文件已有 `## 预测` / `## 预测 v1` 段（被 cheat-shoot 调用走 v2 模式），改成 append `## 预测 v2` 而非覆盖。**打分通过 Task tool 委派给 `cheat-score-blind` sub-agent**（context-isolated channel B），主 Claude review 后落盘。触发词："启动预测"/"start prediction"/"给这稿子打分并预测"/"写预测日志"。
-argument-hint: <script-path> [— mode: v1|v2] [— prediction-file: <path>] [— skip-blind]
+description: "在看到真实表现前，为定稿写入发前预测。改稿追加新版，已知实绩改走复盘。单纯评分使用 cheat-score。"
 allowed-tools: Bash(*), Read, Write, Edit, Glob, Task
 ---
+
+原版参数提示 `<script-path> [— mode: v1|v2] [— prediction-file: <path>] [— skip-blind]`
+
+先隔离实绩信息。无独立上下文时不可声称完成盲评。只在用户明确选择允许的自评路径时按协议留痕。旧预测段须逐字保留，写入前比对拟议差异，写后复核；Codex 中不得假定其他宿主的 hook 已运行。
 
 # /cheat-predict — AI 主导的盲预测 + 用户 review
 
 **这个工具是"作弊器"——AI 帮你做判断**。所以 cheat-predict 的核心是：
-- **Claude 自己**读稿子 + 打 7 维分 + 给 bucket + 概率分布 + 反事实场景
+- **当前评估者**读稿子 + 打 7 维分 + 给 bucket + 概率分布 + 反事实场景
 - 用户 **review** 后回 "ok" 接受，或指出哪个维度 / 哪个判断不对
 - 默认走快路径：用户直接 ok → 落盘
 - 慢路径：用户挑刺某个维度 → Claude 改 → 再 review → 直至确认
@@ -32,13 +35,13 @@ Confidence 派生表见 [shared-references/state-management.md](../../shared-ref
   ↓
 [Phase 2: **委派 cheat-score-blind sub-agent**（Task tool）拿 9 维盲打 + per-dim confidence]
   ↓
-[Phase 2.5: 主 Claude 对 blind 输出做 review — 若任意维度 |delta| ≥ 2 vs 主估，弹给用户裁定]
+[Phase 2.5: 主会话 对 blind 输出做 review — 若任意维度 |delta| ≥ 2 vs 主估，弹给用户裁定]
   ↓
-[Phase 3: **Claude 自己**找锚点对比]
+[Phase 3: **当前评估者**找锚点对比]
   ↓
-[Phase 4: **Claude 自己**给 bucket + 概率分布 + 中枢]   ← confidence 低时分布更平
+[Phase 4: **当前评估者**给 bucket + 概率分布 + 中枢]   ← confidence 低时分布更平
   ↓
-[Phase 5: **Claude 自己**写反事实场景 + 关键校准假设]
+[Phase 5: **当前评估者**写反事实场景 + 关键校准假设]
   ↓
 [Phase 5.5: **用户 review**——展示完整草拟版，等用户 "ok" 或挑刺]
   ↓
@@ -56,7 +59,7 @@ Confidence 派生表见 [shared-references/state-management.md](../../shared-ref
 - **PREDICTION_DIR = predictions/** — 落盘目录
 - **BLIND_CHECK = strict** — strict（默认）/ lenient（仅警告，不推荐）—— 跟 [blind-prediction-protocol.md](../../shared-references/blind-prediction-protocol.md) "见过数据"边界相关
 - **BLIND_SCORING = on**（默认）/ off —— 是否走 [cheat-score-blind](../cheat-score-blind/SKILL.md) sub-agent。off 等价于 `--skip-blind` flag，标 `last_prediction_self_scored: true` 给 cheat-status 警告
-- **DISAGREEMENT_THRESHOLD = 2** —— blind 与主 Claude 自评的单维度差异 |Δ| ≥ 此值 → Phase 2.5 弹用户裁定
+- **DISAGREEMENT_THRESHOLD = 2** —— blind 与主会话 自评的单维度差异 |Δ| ≥ 此值 → Phase 2.5 弹用户裁定
 - **BUCKET_PRESET = auto** — 自动派生：有 baseline_plays → 按 baseline × {0.3 / 1 / 3 / 10 / 30}；无 baseline → 平台通用默认
 - **MIN_ANCHORS = 2** — 锚点对比期望 2 个；不够时显式标"锚点 N/A"段（不删段，不省略）
 
@@ -134,9 +137,9 @@ Confidence 派生表见 [shared-references/state-management.md](../../shared-ref
 
 ### Phase 2: 委派 cheat-score-blind sub-agent 拿盲打分
 
-**BLIND_SCORING=on**（默认）—— 主 Claude 不再 inline 打分。通过 Task tool spawn `cheat-score-blind`，让一个 context-isolated 的 sub-agent 只看 script + rubric_notes.md 给出 N 维分。
+**BLIND_SCORING=on**（默认）—— 主会话 不再 inline 打分。通过 Task tool spawn `cheat-score-blind`，让一个 context-isolated 的 sub-agent 只看 script + rubric_notes.md 给出 N 维分。
 
-详见 [cheat-score-blind/SKILL.md](../cheat-score-blind/SKILL.md) 的"主 Claude 调用契约"段。**Task prompt 必须精简**：
+详见 [cheat-score-blind/SKILL.md](../cheat-score-blind/SKILL.md) 的"主会话 调用契约"段。**Task prompt 必须精简**：
 
 ```
 Spawn cheat-score-blind sub-agent.
@@ -152,39 +155,39 @@ Task: 按 rubric_notes 当前公式给上面 script 打分。返回严格 JSON�
 
 **调用前自检**：把 Task prompt 串过 `grep -Ei '播放|阅读|点赞|评论数|实际|retro|复盘|实绩|w$|万$'`——命中 → 改 prompt 重发。
 
-**主 Claude 自己也内心估一份**（不发 sub-agent）——纯为 Phase 2.5 disagreement 检测，**不落盘**、**不替代 sub-agent 输出**。这个估值代表"如果我没用 sub-agent，我会打多少"，是 contamination 的客观指标。
+**主会话 自己也内心估一份**（不发 sub-agent）——纯为 Phase 2.5 disagreement 检测，**不落盘**、**不替代 sub-agent 输出**。这个估值代表"如果我没用 sub-agent，我会打多少"，是 contamination 的客观指标。
 
-**沙盒 escape**：`BLIND_SCORING=off` 或 `--skip-blind` —— 主 Claude 自己打 7 维。state 立刻标 `last_prediction_self_scored: true` + `last_self_scored_at: <ISO>`，cheat-status 持续提示警告。仅用于：
+**沙盒 escape**：`BLIND_SCORING=off` 或 `--skip-blind` —— 主会话 自己打 7 维。state 立刻标 `last_prediction_self_scored: true` + `last_self_scored_at: <ISO>`，cheat-status 持续提示警告。仅用于：
 - Task tool 不可用（开发环境 / 离线）
-- 用户主动 audit 主 Claude 的 inline 判分能力（极少数）
+- 用户主动 audit 主会话 的 inline 判分能力（极少数）
 
-按当前公式算 composite——**用 sub-agent 回传的 dim 分**，不用主 Claude 自估。
+按当前公式算 composite——**用 sub-agent 回传的 dim 分**，不用主会话 自估。
 
 ### Phase 2.5: Blind 输出 review + disagreement detection
 
-拿到 sub-agent JSON 后，主 Claude 必做的事：
+拿到 sub-agent JSON 后，主会话 必做的事：
 
-1. **JSON validity check**：`python3 -c "import json; json.loads(...)"` 应能解析；不能解析 → 主 Claude 重发 Task（最多 3 次重试），仍败 → abort，向用户报告
+1. **JSON validity check**：`python3 -c "import json; json.loads(...)"` 应能解析；不能解析 → 主会话 重发 Task（最多 3 次重试），仍败 → abort，向用户报告
 2. **Contamination check**：`self_check.any_contamination_signal == true` → 警告用户"sub-agent 自报疑似 contamination"，但仍接受打分（confidence 降一档）
 3. **Refusal check**：`refusal != null` → 按 [cheat-score-blind/SKILL.md](../cheat-score-blind/SKILL.md) Phase 2 的处理表对应路径
 4. **Disagreement detection**（核心）：
-   - 主 Claude 内心估一份 N 维分（Phase 2 末尾的"自估"）
+   - 主会话 内心估一份 N 维分（Phase 2 末尾的"自估"）
    - 对每个维度算 `delta = |主估 - blind|`
    - 任何维度 `delta >= DISAGREEMENT_THRESHOLD`（默认 2） → **弹给用户裁定**
 
 弹裁定 UX：
 
 ```
-⚠️  blind sub-agent 跟主 Claude 在某些维度差异较大：
+⚠️  blind sub-agent 跟主会话 在某些维度差异较大：
 
-| 维度 | blind (sub) | 主 Claude 自估 | delta | sub-agent 理由 |
+| 维度 | blind (sub) | 主会话 自估 | delta | sub-agent 理由 |
 |---|---|---|---|---|
 | ER | 5 | 3 | 2 | "PPT加油猫猫开头—具象画面强" |
 | AB | 2 | 4 | 2 | "一人公司视角，受众窄" |
 
 谁更准？
   a) 信 sub-agent（隔离打分，但同 Claude 模型）
-  b) 信主 Claude 自估（有更多对话上下文，可能是 contamination）
+  b) 信主会话 自估（有更多对话上下文，可能是 contamination）
   c) 我自己定（你直接给分）
 
 回 a / b / c <你的分数>
@@ -192,7 +195,7 @@ Task: 按 rubric_notes 当前公式给上面 script 打分。返回严格 JSON�
 
 用户选：
 - a → 用 sub-agent 全套分进 Phase 3
-- b → 用主 Claude 自估全套分（视为有意接受 contamination）→ 强制标 `last_prediction_self_scored: true`
+- b → 用主会话 自估全套分（视为有意接受 contamination）→ 强制标 `last_prediction_self_scored: true`
 - c → 用户给的分覆盖该维度，其他维度仍走 sub-agent → 记到 `User Override`
 
 **所有 delta** —— 即使全 < THRESHOLD —— 都记录到 prediction header 的 `BlindScore Disagreement` 字段（详见 [prediction-anatomy.md](../../shared-references/prediction-anatomy.md) 组件 1）。delta=0 也要记录。
@@ -329,7 +332,7 @@ predictions/YYYY-MM-DD_<id>_<short-title>.md
 
 #### Phase 6b: v2 模式（append 到既有文件）
 
-**绝不**用 Write 覆盖文件——会被 immutability hook 拦。用 **Edit** 在 `## 复盘` 之前插入 `## 预测 v2` 段：
+**绝不**用 Write 覆盖文件，保留原预测内容。用 **Edit** 在 `## 复盘` 之前插入 `## 预测 v2` 段：
 
 ```python
 # 伪代码
@@ -380,7 +383,7 @@ cheat-retro 复盘时按"读最后一个 `## 预测 vN`"逻辑，自然取到 v2
 `in_progress_session` 在 `cheat-publish` 触发时清除。如果用户预测后从未 publish（弃稿），下次 `/cheat-init` 或 `/cheat-status` 检测到陈旧 in_progress 会询问是否清理。
 
 `last_prediction_self_scored`：
-- `true` 仅当本次预测走了 `--skip-blind` 或 Phase 2.5 用户选了 b（信主 Claude 自估）
+- `true` 仅当本次预测走了 `--skip-blind` 或 Phase 2.5 用户选了 b（信主会话 自估）
 - 一旦 `true` → cheat-status 持续 nag："上次预测没走 blind sub-agent，已 N 天"——直到下次 normal `cheat-predict`（走 sub-agent）触发后才清回 `false`
 - `last_self_scored_at` 跟随更新；下次 `cheat-predict` 走 sub-agent → 这两个字段一起被重置
 
@@ -395,7 +398,7 @@ cheat-retro 复盘时按"读最后一个 `## 预测 vN`"逻辑，自然取到 v2
 方向押注：比上一篇明显好（ER+HP 双 5）
 对比对象：N/A（这是第 1 篇）
 
-⚠️  ## 预测段已 immutable（hook 锁定）。
+⚠️  ## 预测段已 immutable（按协议保留原文）。
 ⚠️  这是 cold-start 期简化版——没有 bucket 数字。前 5 篇都这样。
    第 5 篇复盘后会自动解锁完整预测（bucket / 概率 / 锚点 / 反事实）。
 
@@ -414,7 +417,7 @@ cheat-retro 复盘时按"读最后一个 `## 预测 vN`"逻辑，自然取到 v2
 bucket 押注：30-100w（中枢 50w）
 关键校准假设：本篇 vs 谁问你了 = 1.5-2x
 
-⚠️  ## 预测 段已 immutable（hook 锁定）。
+⚠️  ## 预测 段已 immutable（按协议保留原文）。
 ⚠️  你不能再向我"透露"这条作品的播放数据，否则下次复盘的盲度声明失效。
    如果你不小心看到了，告诉我——我会在文件里补一个 integrity warning。
 
@@ -440,8 +443,8 @@ bucket 押注：30-100w（中枢 50w）
 - 「跳过反事实场景，太麻烦」 → 拒绝。反事实是复盘诊断的依据，缺它复盘退化为"准 / 不准"
 - 「可不可以只写 bucket，不写概率分布」 → 拒绝。概率分布是逼你诚实的工具
 - 「这次先用 lenient 模式，下次再 strict」 → 询问原因。如果是测试 / 演练 → 允许且文件明确标 reconstructed；如果是想偷懒 → 拒绝
-- 「sub-agent 太慢，你直接打就行」 → 用 `--skip-blind` flag 显式声明。**不接受**主 Claude 自作主张跳过 sub-agent。flag 触发 state.last_prediction_self_scored=true，cheat-status 持续提示直到下次 normal 调用清除
-- 「Phase 2.5 选 b 后我不想标 last_prediction_self_scored=true」 → 拒绝。选 b 等于"我有意接受主 Claude 自评"——必须留下污染追踪轨迹
+- 「sub-agent 太慢，你直接打就行」 → 用 `--skip-blind` flag 显式声明。**不接受**主会话 自作主张跳过 sub-agent。flag 触发 state.last_prediction_self_scored=true，cheat-status 持续提示直到下次 normal 调用清除
+- 「Phase 2.5 选 b 后我不想标 last_prediction_self_scored=true」 → 拒绝。选 b 等于"我有意接受主会话 自评"——必须留下污染追踪轨迹
 - 「我是 cold-start 但想跑完整版预测，给我 bucket 数字」 → 拒绝。前 5 篇 bucket 数字是 false precision，给反而误导。等第 5 篇复盘后 cheat-status 会主动提示解锁。如果用户确实想要数字（罕见，自我教育目的）→ 允许但在文件头醒目标 `**Numerical predictions in cold-start are NOT predictive — for self-education only**`
 
 ## Integration
