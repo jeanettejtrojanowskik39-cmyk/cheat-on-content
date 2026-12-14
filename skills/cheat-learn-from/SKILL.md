@@ -1,6 +1,6 @@
 ---
 name: cheat-learn-from
-description: "将指定对标账号的脚本与真实表现归纳为内容模式和初始评分信号，标明样本来源。"
+description: "从单条或多条对标作品拆解内容结构与表达，按需导入有证据的账号样本。"
 allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
 ---
 
@@ -10,7 +10,9 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
 
 # /cheat-learn-from — 对标账号导入
 
-工具早期最重要的信号源是**对标账号**——你 init 完没数据，rubric 等权 v0 等于占星。但如果你能找一个你想做成那样的账号，导入 5-10 条它的高/中/低样本，工具就有了 anchor。
+单条拆解、对标比较和正式导入可以分开做。只分析时按可见证据给出开头、结构、表达、节奏和可迁移的做法，不需要初始化或落盘。有可用音视频时标出关键时间码；仅有文字时不推测镜头与音效。样本不足时交付个案分析，不建立稳定规律。
+
+以下导入流程仅在用户需要建档时使用，已有输入不重复索取。
 
 后期当你自己 calibration_samples ≥ 10 时，benchmark 影响自然减弱——你的真实数据成为主要信号源。但 benchmark.md **不删**，仍是 cheat-seed brainstorm 的 reference frame。
 
@@ -27,7 +29,7 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
   Way a: 用户粘 N 条 script 文本 + 数据
   Way b: 用 whisper 转录 samples/ 目录里的视频
   ↓
-[Phase 3: 询问每条样本的"印象判断"（高/中/低 + 为啥）]
+[Phase 3: 区分用户的主观印象与实测结果，印象可缺省]
   ↓
 [Phase 4: Claude 拆 pattern + 派生 rubric 信号]
   ↓
@@ -40,9 +42,7 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
 
 ## Constants
 
-- **MIN_SAMPLES = 3** — 最少 3 条样本（少于拆不出 pattern）
-- **RECOMMENDED_SAMPLES = 5-10** — 推荐区间，平衡信号量 vs 用户工作量
-- **MAX_SAMPLES_PER_RUN = 15** — 单次导入上限——再多 Claude context 不够 + 用户也累
+- **MIN_SAMPLES = 3** — 跨样本归纳的起点，不能据此保证代表性。大批量按实际资料分组处理。
 - **DEFAULT_WAY = a** — Way a 简单 + 准确，是 default
 
 ## Inputs
@@ -64,12 +64,9 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
 |---|---|
 | `none` | 首次导入——继续 Phase 1 |
 | `pending` | 用户之前答应等下找——继续 Phase 1 |
-| `imported` 已有 benchmark | 询问"你已有 benchmark [当前名]，N 条样本。要做什么？  a) 追加新视频到当前 benchmark  b) 替换为新 benchmark  c) 只看不改" |
+| imported | 已有库按需求追加或只读比较。替换须明确授权，先归档旧版。 |
 
-参数解析：
-- `--append` → 追加到现有 benchmark
-- `--replace <new-name>` → 用新 benchmark 替换（旧的归档到 benchmark.archived/）
-- 没标志 + 已有 benchmark → 走上面询问
+自然语言表达可代替 --append 或 --replace。缺少明确目标时先分析，不擅自替换。
 
 ### Phase 1: 选 input 方式（**两个独立维度**）
 
@@ -140,7 +137,7 @@ b) **adapter 自动抓（如已配置）**
 #### Path A: 粘文本（Phase 1a=a）
 
 ```
-好。我们一条一条来。最少 3 条，推荐 5-10 条。
+可一次提供多条资料，也可先从一条作品开始。少量样本只做个案分析。
 
 第 1 条 script，把整段粘下面（段落版，不要字幕格式）：
 ```
@@ -208,22 +205,9 @@ b) **adapter 自动抓（如已配置）**
 
 **通用**：继续问第 2 条 / 第 3 条 / ... 用户说"够了"或达到 MAX_SAMPLES_PER_RUN 时进 Phase 3。
 
-### Phase 3: 询问"印象判断"
+### Phase 3: 用户印象可选
 
-对每条样本（不管 Way a 或 b），收完数据后**追加问印象**：
-
-```
-你看完 / 听完这条视频的印象，算这个账号的：
-  a) 高表现样本（代表作 / 你想做成这样的）
-  b) 中表现样本（普通水准 / 不上不下）
-  c) 低表现样本（不算这个账号的代表 / 你不想做成这样）
-
-为什么？（一句话——这个判断比数据更能告诉我你想做什么风格）
-```
-
-记录 (impression_label, impression_reason) 到内存。
-
-> 注意：印象**可以**和数据冲突——比如某条数据高但用户觉得"不算代表作"。这种冲突本身是有用信号，记录下来。
+用户已表达的偏好单独记录，未提供时留空。与平台表现冲突时分别列出，不猜测用户意图。
 
 ### Phase 4: Claude 拆 pattern + 派生 rubric 信号
 
@@ -243,8 +227,8 @@ b) **adapter 自动抓（如已配置）**
 
 #### 4b. Rubric 信号（**仅定性，不给数值权重**）
 
-对每条样本打 7 维分（用通用维度），然后看：
-- 高表现样本（按用户印象）共有哪些维度高？
+按实际评分规则和可比数据核对差异。没有适用规则时只作定性拆解。
+- 高表现样本有哪些可验证的共同点？
 - 低表现样本共有哪些维度低？
 - 哪些维度在高/低样本之间无差异（说明不是关键维度）？
 
@@ -278,9 +262,7 @@ b) **adapter 自动抓（如已配置）**
 或指出哪些 pattern / 信号你不认同（"Pattern X 我觉得不准" / "Rubric 信号 Y 错了"）。
 ```
 
-用户反馈循环：
-- "ok" → Phase 6 落盘
-- 用户挑刺 → Claude 改 → 重新展示 → 直至确认
+已有明确的导入范围且无覆盖风险时直接继续。仅在需用户选择、替换或新增授权时确认。
 
 ### Phase 6: 落盘
 
@@ -324,19 +306,7 @@ samples/<账号名>/<video-id>/
 
 #### 6d. rubric_notes.md
 
-在 `<user-channel>/rubric_notes.md` 加 / 更新"benchmark-derived initial signals"段：
-
-```markdown
-## Benchmark-derived initial signals
-
-> 来自 benchmark.md 的对标账号 [账号名]（N=N 样本，import on YYYY-MM-DD）。
-> **仅定性方向，不直接采纳为数值权重**——5-10 样本拟合容易过拟合。
-> 等你自己 N≥5 校准样本后正式 bump 时**再决定**是否调权重。
-
-- 看起来重要的维度: ER / QL / ...
-- 看起来不显著的维度: SR / NA / ...
-- Claude 给的初始建议: [一句话定性]
-```
+对标样本及表现只写入 benchmark.md 或独立备忘。若需记录通用启发，使用匿名、无实绩的定性描述，标为待验证，不更改评分权重。
 
 ### Phase 7: 更新 state file
 
@@ -351,24 +321,16 @@ samples/<账号名>/<video-id>/
 ## Key Rules
 
 1. **Way a 默认**——简单 + 准确。Way b 仅给"找不到 script 只有视频"的兜底
-2. **必须问印象**——纯看 transcript 拆 pattern 容易抓表面，加用户印象才挖到深层
+2. 用户印象仅作为可选证据，不伪造主观判断。
 3. **Rubric 信号仅定性**——不直接给数值权重。5-10 样本拟合过拟合
 4. **pattern 默认标 untested**——避免污染用户自己的 pattern 库
 5. **不直接抓视频**——下载是用户的事，避免 TOS + 反爬
 6. **可重复跑**——`--append` 加新视频，`--replace` 换账号
-7. **MIN_SAMPLES = 3**：少于 3 拆不出 pattern，拒绝继续
-
-## Refusals
-
-- 「跳过印象判断，直接拆」 → 拒绝。印象是关键 input
-- 「我只能给 1 条样本」 → 拒绝。最少 3 条
-- 「直接给我数值权重」 → 拒绝。Phase 4 只给定性信号
-- 「能不能不写 transcript 文件，只在内存里拆」 → 不行。transcript 持久化是后续 cheat-retro Phase 4b diff 的依据
-- 「帮我下载对标视频」 → 拒绝。引导用户用 yt-dlp / BBDown 等工具自己下
+7. 单条或两条样本给个案结论。证据不足的模式标待验证，不自动转成评分权重。只读任务无需保存 transcript。不得混用私有账号材料或绕过平台访问限制。
 
 ## Integration
 
-- 上游：`/cheat-init` Phase 2.5 在 cold-start 用户时**强烈建议**跑 `/cheat-learn-from`；calibration 用户**可选**
+- 初始化和对标可以分开进行。只有用户希望导入时才保存对标样本。
 - 上游：`/cheat-status` 在 `benchmark_status=pending` + 距 init >24h 时持续提醒
 - 下游：`/cheat-seed` brainstorm 时读 benchmark.md → 知道用户对标方向
 - 下游：`script_patterns.md` 加新段，cheat-seed 写 draft 时按 pattern 选结构

@@ -10,7 +10,7 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
 
 # /cheat-trends — 热点抓取
 
-多 adapter 模式：读各 `trend-sources` adapter 的输出 → 去重 → 粗打分 → 写入 `candidates.md`。
+仅查询趋势时，按已配置来源或给定材料分析后直接交付，不写候选、历史缓存或状态。不具备实时采集能力时说明取数局限。以下写入步骤只适用于入池任务。
 
 ## Overview
 
@@ -27,7 +27,7 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, WebFetch, Skill
   ↓
 [Phase 4: 对每个新 item 粗打分（调 cheat-score 内联逻辑）]
   ↓
-[Phase 5: 排序 + 询问用户哪些加入 candidates.md]
+[Phase 5: 按已明确的选取条件排序，未授权写入时在此结束]
   ↓
 [Phase 6: 写入 + 更新 trends-history.jsonl 缓存]
 ```
@@ -129,8 +129,7 @@ enabled_adapters = args.sources or state.get('enabled_trend_sources', ['manual-p
 
 `AUTO_SCORE=false` 时，items 写入 candidates.md 时 composite=null，需要后续手动 `/cheat-score`。
 
-### Phase 5: 排序 + 询问
-
+### Phase 5: 排序与选择
 按 composite 降序，过滤掉 composite < `MIN_COMPOSITE_TO_SUGGEST` 的：
 
 ```
@@ -149,15 +148,12 @@ enabled_adapters = args.sources or state.get('enabled_trend_sources', ['manual-p
 | 2 | "她不一样"的一千种变体 | bilibili-popular | 8.1 | 30-100w | MS 候选维度高 |
 | 3 | ...... |
 
-哪些加入 candidates.md？
-- 全部加 → 回 "all"
-- 选几个 → 回 "1, 3, 5"
-- 都不要 → 回 "none"（这些会被记到 trends-history 避免下次重复推）
+仅在用户要求自行挑选时列出选项。已给定数量、阈值或已授权代选时按要求处理。
 ```
 
 ### Phase 6: 落盘
 
-用户响应后：
+已获授权且确认选取范围后，去重并只执行对应写入。
 1. 选中的 items → 按 [candidate-schema.md](../../shared-references/candidate-schema.md) 的"Markdown 表示"格式追加到 `candidates.md`
 2. 所有抓回来的 items（不管选中与否）→ append 到 `.cheat-cache/trends-history.jsonl`：
    ```jsonl
@@ -183,7 +179,7 @@ enabled_adapters = args.sources or state.get('enabled_trend_sources', ['manual-p
 
 ## Refusals
 
-- 「直接抓抖音热门 feed，不用 cookie」 → 拒绝。抖音反爬极严，无 cookie 必失败；引导到 douyin-session adapter 配置文档
+- 数据源不可用时如实标明，使用获准的公开来源或已提供材料，不绕过访问限制。
 - 「跳过去重，把所有抓到的都写进去」 → 拒绝。会污染候选池，下次 recommend 时排序失效
 - 「跳过粗打分，直接写 raw 标题」 → 允许（`AUTO_SCORE=false`），但提示用户后续需要 `/cheat-score` 才能进 recommend 池
 

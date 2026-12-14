@@ -1,16 +1,18 @@
 ---
 name: cheat-bump
-description: "依据已复盘的内容样本提议或执行 rubric 升级或仅重校预测分桶。日常评分与复盘无需升级。"
+description: "评估内容评分规则、只读试算权重，或正式升级 rubric 和重新校准预测分桶。"
 allowed-tools: Bash(*), Read, Write, Edit, Glob, Grep, Skill, Task, mcp__llm-chat__chat
 ---
 
 原版参数提示 `--propose "<...>" | --bucket-only [--scheme ratio|absolute|percentile]`
 
-独立评分、跨模型复核或样本证据缺失时只交付升级提案和待验证项，保留当前版本。外部模型处理私有稿件须在授权范围内。
+先区分试算与正式改动。普通咨询、比较两套权重、排查偏差或评估样本量时，直接用已有证据计算或给出有条件的方案，说明样本局限与未完成的验证。试算只读，在此结束。试算不能冒充独立重评或覆盖现行规则。
+
+下文流程仅用于正式执行。全量重评、独立审核、真实样本或工具缺失时，保留原版，完成可行的分析并列出待验证项。外部模型处理私有材料前核对授权与最小必要范围。
 
 # /cheat-bump — Rubric / Bucket 升级
 
-两种模式：
+正式变更有两种模式。
 
 | 模式 | 触发 | 做什么 | 验证强度 |
 |---|---|---|---|
@@ -34,9 +36,8 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, Grep, Skill, Task, mcp__llm-cha
 
 读用户参数：
 - 含 `--bucket-only` → 走 **Phase B**（轻量重校）
-- 含 `--propose "<...>"` → 走 **Phase 0~8**（完整 rubric bump）
-- 都没有 → 询问用户："你想做什么？1) 调 rubric 公式 / 加减维度 → --propose；2) 只重新派生 bucket 边界 → --bucket-only"
-
+- 已明确执行新公式变更 → 走完整流程。仅试算或提案时不落地。
+- 都没有 → 从需求判断。意图不清时先做只读评估，实质影响落地范围时再合并询问。
 如果用户说"我觉得 ER 太低了想调"→ 是 `--propose` 路径。
 如果用户说"我账号长大了，bucket 不准了"→ 是 `--bucket-only` 路径。
 **两条路径不能混调**——一次操作只做一种事。
@@ -75,8 +76,8 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, Grep, Skill, Task, mcp__llm-cha
     - 用户复盘时大量"随便看了下"的非严肃判断
   - **写在 prediction header 或 cheat-bump 输出时必说明**：本次提议是 default-aligned 还是 judgment-driven，给用户审视依据
 - **THRESHOLD = 0.8** — 新排序与实绩排序一致性阈值（4/5）。这条**写死**——bump 验证的统计刚性
-- **CROSS_MODEL_AUDIT = true** — 调外部 LLM 独立审核。false 仅用于离线
-- **REQUIRE_CONFIRM = true** — 落地前要求用户明确"yes, bump"
+- **CROSS_MODEL_AUDIT = true** — 正式升级需要独立复核。离线演练不写正式状态。
+- **REQUIRE_CONFIRM = true** — 核对具体版本、范围和用户执行授权，不要求固定口令。
 
 ## Inputs
 
@@ -98,7 +99,7 @@ allowed-tools: Bash(*), Read, Write, Edit, Glob, Grep, Skill, Task, mcp__llm-cha
 | 校准池总样本数 vs 观察强度 | **Claude 判断**——按 READINESS_HEURISTIC：默认 ≥5 样本但允许特例（强反例 / 强模因）。如不满足默认，Claude 必须**显式说明**为什么仍然提议 bump（"虽然只 N=3 样本，但 X 这条出现 composite Y vs 实绩 Z，这是 W 倍偏差"），让用户审视 |
 | 上次 bump 距今的新校准数 vs 观察成熟度 | **Claude 判断**——默认建议 ≥3 篇新样本，但如果连续 3 篇都强证据指向同一方向 → 不必再等 |
 | `in_progress_session == null` | 拒绝："你有 in-progress 预测未完成。先走完那条流程或清掉 state" |
-| 触发条件成立（系统性偏差 / 跨样本新观察 / 新维度证据足） | 警告但不阻塞——询问用户为什么现在 bump |
+| 升级证据 | 说明证据充分性与局限，缺失时仅提案 |
 
 通过 → 进入 Phase 1。
 
@@ -131,7 +132,7 @@ Glob `predictions/*.md` 中所有有完整复盘段的文件 → 校准池。
 
 #### 强制约束
 
-- **不接受 self-scored fallback**——`/cheat-predict` 有 `--skip-blind` flag，但 `/cheat-bump` **没有**。如果 Task tool 不可用 → **abort bump**，向用户报告"先解决 Task tool 再 bump"
+- 正式重评仅使用获准的独立隔离上下文。不可用时不以自评分替代，交付提案和验证缺口。
 - **不接受"我只重算 composite 不重打 dim"** —— 即使新公式只调权重不加维度，每条 prediction 的所有 dim 都要由 sub-agent 重新审 script。理由：旧 dim 分本身可能是污染的；权重变了不能保证旧 dim 还成立
 
 #### 对每篇 prediction：
@@ -174,7 +175,7 @@ Glob `predictions/*.md` 中所有有完整复盘段的文件 → 校准池。
 |---|---|
 | 某条 prediction 的 script 文件不见了 | sub-agent skip 该条，主流程汇总报告"N 条因 script 缺失被排除"。如剩余有效池 < MIN_SAMPLES → abort bump |
 | sub-agent 返回 `refusal != null` | 重发 Task 最多 3 次；仍败 → 该条标 `rescore_failed: true` 排除出校准池 |
-| Task tool 整个不可用 | abort bump，提示用户"Task tool 是 bump 的硬依赖。如真的离线环境，跑 `/cheat-bump --bucket-only` 走轻量分支" |
+| 无可用的隔离评分能力 | 保留现行版本与试算，说明缺口。分桶调整仅在用户另有相应需求时执行。 |
 | sub-agent 输出含 contamination_signal | 标 `suspicious: true` 但不排除——bump report 末尾列这些可疑条目让用户审 |
 
 ### Phase 3: 计算排序一致性
@@ -204,11 +205,9 @@ Pairwise no-regression：旧公式做对的所有 pair 在新公式下未颠倒 
 
 `THRESHOLD` 写死在协议里——不允许临时调低（那本身是另一个需要 bump 的元决策）。
 
-### Phase 4: 跨模型独立审核（**强制**，除非 escape hatch）
+### Phase 4: 正式变更的跨模型独立审核
 
-`CROSS_MODEL_AUDIT=true`（默认）：
-
-调用 `mcp__llm-chat__chat`：
+在已授权且可用的独立模型中核查。以下是输入模板，传输前删除身份标识、私有链接及无关原文。没有合适的授权通道时保留提案。
 
 ```
 prompt:
@@ -239,24 +238,18 @@ prompt:
 - 本地 PASS + 外部 PASS → 通过，进入 Phase 5
 - 本地 PASS + 外部 REJECT → **视为 REJECT**。冲突意味着至少一方解读不稳定
 - 本地 REJECT → 已在 Phase 3 终止
-- mcp__llm-chat__chat 不可用 → 优雅降级到 `CROSS_MODEL_AUDIT=false`，state file 标 `last_bump_self_audited: true`
-
-`CROSS_MODEL_AUDIT=false`：
-- 仅依赖本地判定
-- state file 持续标记，cheat-status 持续提示用户"这次 bump 是自审，建议配置 mcp__llm-chat__chat"
+- 外部审核不可用或仅能自审时，返回试算和差异，不得自动切换为正式通过或写入升级状态。
 
 ### Phase 5: 落地 + cleanup pass
 
-通过审核后，**REQUIRE_CONFIRM=true** → 询问用户："新公式 PASS 本地与外部审核。最后确认：执行 bump 落地？这会修改 rubric_notes.md + rubric-memo.md 并删除若干已被吸收的观察。回答 'yes, bump' 才执行。"
-
-用户确认后：
+通过审核后列明影响的公式、文件、观察记录和回退方式。已有明确执行授权且范围一致时继续；改变授权范围或仅有提案意向时先确认。整理前备份原规则与证据，归档被吸收的观察。
 
 #### 5a. 更新 `rubric_notes.md`（**只放通用语言，不含视频名 / 实绩**）
 
 - 顶部 metadata 更新：
   - `**当前版本**: vN+1`
   - `**Last bumped at**: <ISO 8601>`
-  - `**Upgrade memos**: 见 [rubric-memo.md](rubric-memo.md)`（指针，不复制 Memo 内容）
+  - 在规则文件中仅引用项目备忘文件名 rubric-memo.md，不复制原始证据。
 - 版本速查表加一行（只含版本号 + 公式签名，**不含**证据样本）
 - 更新"当前评分维度"段（删 NA / AB，加 MS / TS）
 - **派生证据段** 如新维度需要锚点解释 → **用通用语言**：
@@ -449,20 +442,20 @@ baseline: 4.2w 中位数（基于 5 篇校准样本）
 
 ## Key Rules
 
-1. **5 步不可跳**（仅完整 rubric bump）。任何"先简化跑一下"的请求都拒绝
+1. 完整升级依照五步审核。只读预演无需提交或变更状态。
 2. **THRESHOLD 写死**（仅完整 rubric bump）。不允许动态调整
-3. **跨模型审核是默认**（仅完整 rubric bump）。关闭审核需要在 state file 显式标记
-4. **cleanup pass 是 bump 的一部分**（仅完整 rubric bump）。不允许 bump 完不清理观察段
-5. **REQUIRE_CONFIRM**（两种模式都要）。最后落地前必须用户明确说 "yes, bump" 或 "yes, recalibrate"
+3. 正式改公式需独立审核。仅演练时标明未完成验证。
+4. 清理有效观察前保存可恢复的历史。
+5. 核实两种模式各自的执行授权，不重复索取同一确认。
 6. **bucket 重校不动历史预测**。bucket 是预测时语义，事后改写破坏盲度
 
 ## Refusals
 
 - 「跳过校准池重打，直接换公式」 → 拒绝。原则 #2
 - 「跳过 cheat-score-blind sub-agent，主会话 直接重打就行」 → 拒绝。bump **不接受**任何 self-scored fallback——sub-agent 不可用 → abort bump，不接受"自审"
-- 「跳过外部 LLM 审核」 → 仅当 `CROSS_MODEL_AUDIT=false` 显式设置
+- 未完成外部复核时只交提案，保留正式版本。
 - 「这次 THRESHOLD 调到 3/5 让它过」 → 拒绝。改 THRESHOLD 是元层级 bump
-- 「保留所有旧观察作为历史」 → 违反原则 #3
+- 已失效的观察移出活动规则，保存在独立证据归档中。
 - 「先 bump，cleanup 下次再做」 → 拒绝。cleanup 是 bump 的一部分
 - 「只重算 composite 不重打 dim」 → 拒绝。新权重 × 旧 dim 仍是旧污染。每个 dim 都由 sub-agent 重审 script
 - 「把 Memo 全文写进 rubric_notes.md 顶部，方便我读」 → 拒绝。rubric_notes.md 是 blind sub-agent 白名单——含视频名 / 实绩 → 通过白名单泄漏。Memo 写 rubric-memo.md（白名单**外**），rubric_notes.md 只放公式 + 通用语言维度定义 + 指针

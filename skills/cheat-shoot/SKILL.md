@@ -12,8 +12,8 @@ Windows 下用当前 Python 调用本技能目录相对路径 ../../tools/diff_p
 
 把视频从"已写预测、未拍摄"状态推进到"已拍摄、未发布"状态。这一步：
 1. **建 `videos/<同 id>/`** 目录（之前没有的话）
-2. **询问用户**："实际拍摄时用的稿子和 `scripts/<id>.md` 一致吗？"
-3. 算 diff——超过 V2_TRIGGER_THRESHOLD (默认 30%) → **delegate 到 `/cheat-predict — mode: v2`** 在原 prediction 文件 append `## 预测 v2` 段
+2. 先核对已提供的实拍稿、转写或用户说明。只有差异无法确定且影响登记时才询问。
+3. 差异达到阈值时提示重判。仅在请求包含重判且尚未接触真实表现时，按预测协议追加 v2。
 4. 把 video folder 加进 state.shoots 队列，buffer +1
 
 cheat-shoot 自己**不**写预测内容——所有预测落盘逻辑在 cheat-predict。cheat-shoot 只负责检测改稿 + 派发。
@@ -43,7 +43,7 @@ cheat-shoot 自己**不**写预测内容——所有预测落盘逻辑在 cheat-
 
 ## Constants
 
-- **REQUIRE_PREDICTION = true** — 拍前必须先有 v1 prediction 文件
+- **REQUIRE_PREDICTION = true** 仅用于校准队列，普通拍摄台账可独立记录。
 - **V2_TRIGGER_THRESHOLD = 0.30** — normalize 后 char-level diff 超过 30% → 默认建议 v2 重判；低于 30% 询问用户是否仍要 v2
 - **DIFF_METRIC = char_levenshtein_normalized**（**默认**）—— 通过 [`tools/diff_pct.py`](../../tools/diff_pct.py) 调用：先 normalize（去 markdown header / 分隔线 / 列表标记 / 装饰标点 / 折叠所有空白），再算 char-level Levenshtein / max(len_a, len_b)。preferred backend `rapidfuzz`，fallback `difflib.SequenceMatcher`（stdlib，永远可用）。**旧版 line-level 在口语化转录场景误报严重**（draft 长 markdown 句 vs whisper 转录的短断句，内容几乎不变但 line-level 算出 ~200% diff）—— PR #14 修复
 - **DIFF_METRIC=lines** —— legacy fallback：当 python3 完全不可用或 tools/diff_pct.py 找不到时降级到 `diff -u | grep '^[+-]' | wc -l` 算法
@@ -67,7 +67,7 @@ cheat-shoot 自己**不**写预测内容——所有预测落盘逻辑在 cheat-
    - id 简写 `abc123` → glob `scripts/*_abc123_*.md` 找匹配
 2. 验证 `scripts/<id>.md` 存在：不存在 → 报错"找不到 pre-shoot 草稿"
 3. 验证有对应 prediction `predictions/<同名>.md`：
-   - 不存在 → **拒绝登记**，提示"先跑 /cheat-predict 写预测，否则违反盲预测原则——你不能拍完才写预测，那等于事后看了画面写"
+   - 不存在时可以在项目已有的普通拍摄台账记录拍摄事实，标明无事前预测，不能倒填 v1 或加入校准队列。到此结束。
    - 存在 → 通过
 
 ### Phase 1：检查重复
@@ -79,7 +79,7 @@ cheat-shoot 自己**不**写预测内容——所有预测落盘逻辑在 cheat-
 ### Phase 2：建 video folder + 询问稿子一致性
 
 1. 建目录 `videos/<id>_<short>/`（同 scripts/ + predictions/ 的命名）
-2. **询问用户**：
+2. 已有可靠信息时直接选取对应情况。仍缺关键输入时参考以下问题。
 
 ```
 拍 「<title>」 的时候，你实际用的稿子和 scripts/<id>.md 一致吗？
@@ -98,7 +98,7 @@ c) 大改了，基本是另一条 → 走 _redo 流程：
 - 不重判，进 Phase 4
 
 **b 路径（改了）**：
-1. 询问用户实际拍摄稿——粘贴文本 / 文件路径 / 转录文件
+1. 优先用已有实拍稿或获准使用的转写；缺失且需要对照时再问。
 2. 若用户提供 → 写入 `videos/<id>/script.md`
 3. 若用户没保留（即兴）→ 标 `script_lost`，写占位文件 + 警告"v2 重判跳过——下次建议留稿（哪怕 voice memo 转录）"，进 Phase 4
 4. 提供了的话：算 diff。Windows 用上文的相对路径；以下示例适用于 Bash 和 Claude Code。
@@ -125,9 +125,7 @@ c) 大改了，基本是另一条 → 走 _redo 流程：
 
    **为什么 normalize + char-level**：line-level diff 在创作者真实场景（draft 是 markdown 长句、拍摄稿是 whisper 转录的口语化短行）算出 ~200% 差异但内容几乎不变。char-level Levenshtein 在 normalize 后稳定反映**内容**差异，而非格式差异。详见 [`tools/diff_pct.py`](../../tools/diff_pct.py) + `tools/diff_pct_test.sh`（3 fixture 在两个 backend 上全过）。
 5. **判定 v2 触发**：
-   - `diff_pct >= 30` → 默认建议 v2 重判，**主动调用** `/cheat-predict — mode: v2 — prediction-file: predictions/<id>.md` 传 `videos/<id>/script.md` 作 input。cheat-predict 走 v2 模式 append `## 预测 v2`
-   - `diff_pct < 30` → 询问用户："只改了 N% 的内容，要重判吗？默认不（v1 预测仍有效）"。用户说要 → 同上调用；用户说不 → 跳过 v2，继续 Phase 4
-6. cheat-predict 完成 v2 落盘后，控制权回到 cheat-shoot 进 Phase 4
+   - 差异达到 30% 时提示可能需要 v2，低于阈值时默认保留 v1。已授权且符合条件才调用 cheat-predict 追加 v2。没有重判要求时完成登记，不替用户写预测。
 
 **c 路径（大改）**：
 - 不写 `videos/<id>/script.md`，提示走 `_redo` 流程
@@ -180,13 +178,13 @@ c) 大改了，基本是另一条 → 走 _redo 流程：
 
 1. **不写 prediction**——拍了 ≠ 发了。预测在 /cheat-predict 锁，拍只是事件
 2. **不动 video folder 内容**——script.md / draft-v0.md 都不改
-3. **必须先有 prediction**——否则违反盲预测（拍完看了画面再写预测 = 数据泄漏到判断）
+3. 只有原本就有 v1 的记录才纳入预测队列。普通拍摄登记不补造预测。
 4. **buffer 计算实时**——每次 shoot / publish 后立刻重算，state.shoots 是真值
 5. **支持批量**：用户可以一天连说 "拍了 X / 拍了 Y / 拍了 Z" 三次连续登记
 
 ## Refusals
 
-- 「拍了 X，但我从来没跑过 cheat-predict」 → 拒绝。v1 预测**必须拍前写**——拍完才写预测会被画面诱导事后修改。请先 /cheat-predict 写 v1 再来 /cheat-shoot。（v2 重判是另一回事——v1 已存在 + 拍后改稿才允许）
+- 没有预测时只记录事实，区分普通台账与校准队列。
 - 「我没有 video folder，我直接拍的」 → 询问用户 → 帮他建 video folder + 提示下次走完整流程；登记时标 `ad_hoc: true`
 - 「我改稿了但你直接覆盖 v1 吧，别留 v2 段」 → 拒绝。v1 是档案，v2 才是当前判断——append 不覆盖。两段一起留是 rubric 学习的关键证据
 

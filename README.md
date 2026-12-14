@@ -125,7 +125,7 @@ This fork of [XBuilderLAB/cheat-on-content](https://github.com/XBuilderLAB/cheat
 
 ## 🚀 First run
 
-In your content project directory, open a skill-compatible agent and say:
+Ask for ideas, an ordinary script review or an analysis of one sample right away. For a new project with persistent tracking, open the content directory and say
 
 ```
 初始化 cheat-on-content
@@ -133,7 +133,7 @@ In your content project directory, open a skill-compatible agent and say:
 
 (or `init cheat-on-content`)
 
-Five yes/no questions complete onboarding. **Strongly recommend importing a benchmark account** — 5–10 samples and the tool gets an anchor immediately. Without one, your first 5 predictions land at ±50% precision.
+The skill reuses information you already supplied. Benchmarks, account access, hooks and logging are optional. Historical imports provide context and do not count as new blind predictions.
 
 ---
 
@@ -142,13 +142,13 @@ Five yes/no questions complete onboarding. **Strongly recommend importing a benc
 ```
 score this scripts/<...>.md       → grade only
 start prediction scripts/<...>.md → blind prediction + decision log
-shot scripts/<...>.md             → create video folder + buffer +1
-shipped https://...                → buffer -1
+shot scripts/<...>.md              → match the recording to the script and avoid duplicate entries
+shipped <post URL>                → record an existing publication and its verified time
 retro videos/<...>/                → T+3d data + retrospective
 status / fetch trends / find topic / bump rubric / find benchmark
 ```
 
-Hook-aware agents auto-report buffer + pending retros + top candidates at every session start — no need to ask. Other agents: just say `status`.
+Use `status` for a read-only summary. Automatic session reports require a compatible, explicitly enabled and tested hook. Ordinary scores and weight comparisons are exploratory. Formal changes to the scoring formula require independent review. Missing comments limit qualitative findings without blocking analysis of the metrics you have.
 
 Full workflow + sub-skill details: see [SKILL.md](SKILL.md).
 

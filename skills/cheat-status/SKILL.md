@@ -47,7 +47,7 @@ allowed-tools: Bash(*), Read, Glob, Grep
 ```python
 state = read_json('.cheat-state.json')
 if not state:
-    return "你还没初始化。请先跑 /cheat-init。"
+    return summarize_available_records_read_only()  # 只读已存在的记录，未核实字段标未知
 
 predictions = glob('predictions/*.md')
 candidates_count = parse_candidates_md_entries()
@@ -152,10 +152,9 @@ Baseline: 4.2w 中位数
 3. **建议带优先级**。10 个建议同时显示用户会麻木——按紧急度排
 4. **每个建议附命令**。不能只说"该 bump 了"——要给 `/cheat-bump --propose "..."` 的精确入口
 
-## Refusals
+## 组合请求
 
-- 「顺便帮我自动跑一下 retro」 → 拒绝。status 是只读，retro 是另一个动作（避免一次操作做两件事）
-- 「我不想看 rubric_notes 行数，太琐碎」 → 输出仍包含但折叠到底部"健康度"区——状态信息的存在让用户在出问题前可见
+按用户要求精简看板。若同时需要复盘，保持本步骤只读，明确目标后衔接 cheat-retro 的分析或授权归档。缺少状态文件时仍可返回已知信息。
 
 ## Integration
 

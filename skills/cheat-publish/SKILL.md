@@ -65,10 +65,7 @@ allowed-tools: Bash(*), Read, Edit, Glob
 | `twitter.com/*` `x.com/*` | twitter |
 | 其他 | unknown — 询问用户 |
 
-发布时间获取：
-- 不强求自动抓——绝大多数平台需要登录态
-- 询问用户："发布时间是？（默认：现在）" → 接受 ISO 8601 或自然语言（"今天 14:30" / "20 分钟前"）
-- 解析失败 → 用 now()
+先用已提供的凭证、可信平台记录或明确的相对时间，核实平台时区。只有用户明确说刚发布且时间精度够用时才按近似登记并标明。时间缺失、矛盾或无法解析时，先整理确定信息并询问必要缺口，不用当前时间补值，不据此扣减队列或安排复盘。
 
 ### Phase 2: 更新 prediction 文件 header
 
@@ -92,11 +89,7 @@ allowed-tools: Bash(*), Read, Edit, Glob
 
 如果用户给的是分享短链（无法立刻 resolve）→ 标 `Aweme ID: pending`，下次 `/cheat-retro` 时由 adapter 解析。
 
-**video folder 处理**：到 cheat-publish 这一步，对应的 `videos/<id>/` 目录**应该已经由 cheat-shoot 创建**（含 script.md）。
-
-- 如 video folder 不存在 → 警告"你跳过了 cheat-shoot？建议先跑 cheat-shoot 把拍摄稿登记进 video folder 再发"，**询问用户是否跳过登记直接发**：
-  - 是 → 自动建一个 video folder（fallback），但不询问稿子一致性，标 `ad_hoc_publish: true`
-  - 否 → 让用户先跑 cheat-shoot 再回来 publish
+已有视频目录时关联原记录。缺少实拍稿时保留未知；明确登记且作品匹配时可按项目约定补建目录并标 ad_hoc_publish。没有拍摄记录不扣减其他待发项，不触发任何平台发布。
 
 用 Edit 工具（不是 Write 重写整个文件）。
 
